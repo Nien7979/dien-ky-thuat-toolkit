@@ -1,0 +1,32 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Điện Kỹ Thuật Toolkit</title><meta name="description" content="Tính dòng động cơ, sụt áp, chọn MCCB, tụ bù cosφ">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#f59e0b">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Điện Toolkit"><link rel="apple-touch-icon" href="icon-192.png">
+<style>*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+main{max-width:640px;margin:auto;padding:20px}h1{font-size:26px}label{display:block;margin:14px 0 4px;font-weight:600}
+input,textarea,select{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:16px}
+button{width:100%;padding:14px;margin-top:18px;border:0;border-radius:12px;background:#f59e0b;color:#111;font-size:17px;font-weight:700}
+pre{white-space:pre-wrap;background:#1e293b;padding:16px;border-radius:12px;min-height:60px}.hint{color:#94a3b8}</style></head><body><main>
+<h1>Điện Kỹ Thuật Toolkit</h1><p class="hint">Tính dòng động cơ, sụt áp, chọn MCCB, tụ bù cosφ. Chạy offline sau lần mở đầu. Android: Chrome → Cài đặt ứng dụng. iOS: Safari → Chia sẻ → Thêm vào Màn hình chính.</p>
+
+<label>Công suất động cơ (kW)</label><input id=kw type=number value=15 step=any>
+<label>Điện áp (V)</label><input id=v type=number value=380>
+<label>Số pha</label><select id=ph><option>3</option><option>1</option></select>
+<label>Dòng tải cho MCCB / sụt áp (A)</label><input id=a type=number value=40 step=any>
+<label>Chiều dài dây một chiều (m)</label><input id=m type=number value=50 step=any>
+<label>Tiết diện dây đồng (mm²)</label><input id=mm2 type=number value=10 step=any>
+<label>cosφ hiện tại (tụ bù)</label><input id=pf type=number value=0.8 step=0.01 min=0.1 max=0.99>
+<button onclick=calc()>Tính</button><pre id=out></pre>
+<script>
+function calc(){let kw=+kwEl.value,v=+vEl.value,ph=+phEl.value,a=+aEl.value,m=+mEl.value,mm2=+mm2El.value,pf=+pfEl.value;
+let motor=kw*1000/0.9/((ph==3?Math.sqrt(3):1)*v*0.85);
+let r=0.0175*m/mm2, drop=(ph==3?Math.sqrt(3):2)*a*r, pct=drop/v*100;
+let ratings=[6,10,16,20,25,32,40,50,63,80,100,125,160,200,250,315,400,500,630];
+let mccb=ratings.find(x=>x>=a*1.25);
+let tan=x=>Math.tan(Math.acos(x)), kvar=pf<0.95?kw*(tan(pf)-tan(0.95)):0;
+out.textContent=`Dòng động cơ: ${motor.toFixed(2)} A\nSụt áp: ${drop.toFixed(2)} V (${pct.toFixed(2)}%) — ${pct<=5?'đạt chuẩn ≤5%':'VƯỢT chuẩn 5%'}\nMCCB đề xuất: ${mccb||'vượt bảng'} A\nTụ bù nâng cosφ lên 0,95: ${kvar.toFixed(2)} kVAr\n\nKết quả tham khảo, thi công thật phải đối chiếu tiêu chuẩn hiện hành.`}
+const kwEl=kw,vEl=v,phEl=ph,aEl=a,mEl=m,mm2El=mm2,pfEl=pf;calc();
+</script>
+</main><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script></body></html>

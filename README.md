@@ -29,3 +29,10 @@ Kết quả là tính toán tham khảo. Thiết kế/thi công điện thật p
 
 ## Giấy phép
 MIT — xem file LICENSE.
+
+## Tải ứng dụng (Windows / macOS / Android / iOS)
+- **Windows**: file `dien-ke-thuat-toolkit-windows.exe` trong [Releases](https://github.com/Nien7979/dien-ke-thuat-toolkit/releases) — chạy trực tiếp.
+- **macOS** (Apple Silicon): `dien-ke-thuat-toolkit-macos.zip` trong Releases — giải nén, chuột phải app → Mở lần đầu.
+- **Android**: `dien-ke-thuat-toolkit-android.apk` trong Releases — cài trực tiếp.
+- **iOS/iPhone**: mở https://nien7979.github.io/dien-ke-thuat-toolkit/ bằng Safari → Chia sẻ → **Thêm vào Màn hình chính** (PWA chạy offline). Không có IPA cài trực tiếp vì Apple yêu cầu ký bằng tài khoản Apple Developer trả phí.
+- Chạy từ mã nguồn: `python3 app.py` (GUI) hoặc xem thư mục `web/` (PWA).
