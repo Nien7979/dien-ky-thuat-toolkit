@@ -1,0 +1,112 @@
+name: Build & Release (Windows/macOS/Android/PWA)
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  desktop:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: dien-ke-thuat-toolkit-windows
+          - os: macos-latest
+            artifact: dien-ke-thuat-toolkit-macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip pyinstaller
+      - run: python -m unittest discover -s tests -v
+      - run: pyinstaller --onefile --windowed --name dien-ke-thuat-toolkit app.py
+      - name: Đóng gói
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ "$RUNNER_OS" = "Windows" ]; then cp "dist/dien-ke-thuat-toolkit.exe" "out/dien-ke-thuat-toolkit-windows.exe";
+          else ditto -c -k --keepParent "dist/dien-ke-thuat-toolkit.app" "out/dien-ke-thuat-toolkit-macos.zip"; fi
+          ls -lh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: out/*
+  android:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Capacitor bọc PWA thành APK
+        run: |
+          python3 tools/make_icons.py
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "Điện Kỹ Thuật Toolkit" com.nien7979.dienkethuattoolkit --web-dir=web
+          npx cap add android
+          npx cap sync android
+          cd android && ./gradlew assembleDebug
+          mkdir -p ../out
+          cp app/build/outputs/apk/debug/app-debug.apk ../out/dien-ke-thuat-toolkit-android.apk
+          ls -lh ../out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dien-ke-thuat-toolkit-android
+          path: out/*
+  pages:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - run: python3 tools/make_icons.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
+  release:
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-all
+          merge-multiple: true
+      - name: Tạo GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/make_icons.py
+          (cd web && zip -r ../dien-ke-thuat-toolkit-pwa-android-ios.zip .)
+          ls -lh dist-all dien-ke-thuat-toolkit-pwa-android-ios.zip
+          TAG="${{ github.ref_name }}"
+          case "$TAG" in v*) ;; *) TAG="v1.0.0";; esac
+          cat > notes.md <<'EOF'
+          ## Tải về
+          - **Windows**: `dien-ke-thuat-toolkit-windows.exe` (chạy trực tiếp, không cần cài Python)
+          - **macOS** (Apple Silicon): `dien-ke-thuat-toolkit-macos.zip` — giải nén, chuột phải app → Mở (app chưa ký/notarize nên Gatekeeper sẽ hỏi lần đầu)
+          - **Android**: `dien-ke-thuat-toolkit-android.apk` — cài trực tiếp (cho phép cài từ nguồn này nếu máy hỏi)
+          - **iOS/iPhone**: không có file IPA cài trực tiếp (Apple bắt buộc ký bằng tài khoản Apple Developer trả phí). Dùng bản PWA: mở https://nien7979.github.io/dien-ke-thuat-toolkit/ bằng Safari → Chia sẻ → Thêm vào Màn hình chính. Hoặc tải `dien-ke-thuat-toolkit-pwa-android-ios.zip`.
+          EOF
+          gh release create "$TAG" dist-all/* dien-ke-thuat-toolkit-pwa-android-ios.zip --title "Điện Kỹ Thuật Toolkit $TAG" --notes-file notes.md || gh release upload "$TAG" dist-all/* dien-ke-thuat-toolkit-pwa-android-ios.zip --clobber
